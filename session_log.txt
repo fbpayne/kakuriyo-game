@@ -1,0 +1,32 @@
+--- GAME START ---
+Turn 0: Chose Enter the Lower City market
+New Locale: Unknown Ruins | HP: 40
+--- GAME QUIT ---
+--- GAME START ---
+Turn 0: Chose Enter the Lower City market
+New Locale: Unknown Ruins | HP: 40
+Turn 1: Chose Search for a way out
+New Locale: Unknown Ruins | HP: 35
+Turn 2: Chose Search for a way out
+New Locale: Unknown Ruins | HP: 30
+Turn 3: Chose Search for a way out
+New Locale: Unknown Ruins | HP: 25
+Turn 4: Chose Search for a way out
+New Locale: Unknown Ruins | HP: 20
+Turn 5: Chose Search for a way out
+New Locale: Unknown Ruins | HP: 15
+Turn 6: Chose Search for a way out
+New Locale: Unknown Ruins | HP: 10
+Turn 7: Chose Search for a way out
+New Locale: Unknown Ruins | HP: 5
+Turn 8: Chose Investigate the sound
+New Locale: Unknown Ruins | HP: 0
+--- PLAYER DIED ---
+--- AI GAME START ---
+Choice: Enter the Lower City market
+New Locale: Ash Gate of Kazumori | HP: 45
+--- AI GAME START ---
+Choice: Enter the Lower City market
+New Locale: Ash Gate of Kazumori | HP: 45
+Choice: Push forward
+New Locale: Ash Gate of Kazumori | HP: 45

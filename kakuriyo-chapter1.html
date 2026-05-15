@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kakuriyo — The Impossible Message</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:#0a0a0f;
+  display:flex;
+  justify-content:center;
+  align-items:center;
+  min-height:100vh;
+  font-family:'Courier New', monospace;
+  color:#c4b5a0;
+  overflow:hidden;
+}
+#game-wrapper{
+  position:relative;
+  background:#0d0d16;
+  padding:12px;
+  border:2px solid #2a1a10;
+  box-shadow:0 0 50px rgba(80,0,0,0.25), inset 0 0 40px rgba(0,0,0,0.6);
+  border-radius:2px;
+}
+#status-bar{
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:5px 6px 10px;
+  border-bottom:1px solid #1a1510;
+  margin-bottom:8px;
+  font-size:12px;
+  letter-spacing:1px;
+}
+#status-bar .game-title{color:#7a6a4a;font-weight:bold;font-size:11px}
+#status-bar .scene-title{color:#5a4a3a;font-size:10px}
+#status-bar .inventory{color:#6a5a3a;font-size:10px}
+canvas{display:block;cursor:default;border-radius:1px}
+#input-indicator{
+  position:absolute;bottom:18px;right:16px;
+  color:#2a1a10;font-size:9px;letter-spacing:1px;
+  opacity:0;transition:opacity 0.3s;pointer-events:none;
+}
+#input-indicator.active{opacity:1;animation:blink 1s step-end infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0.2}}
+</style>
+</head>
+<body>
+<div id="game-wrapper">
+<div id="status-bar">
+  <span class="game-title">KAKURIYO</span>
+  <span class="scene-title" id="scene-label">The Impossible Message</span>
+  <span class="inventory" id="inv-label">---</span>
+</div>
+<div id="phaser-container"></div>
+<div id="input-indicator">[ INPUT READY ]</div>
+</div>
+<script>
+/* ============================================================
+   KAKURIYO — THE IMPOSSIBLE MESSAGE
+   Interactive narrative game (Bandersnatch-style)
+   Phaser 3.60.0 — 7 scenes, branching choices, combat
+   ============================================================ */
+
+const CANVAS_W = 900;
+const CANVAS_H = 600;
+
+/* ---- Player State ---- */
+const PS = {
+  hp: 5,
+  maxHp: 5,
+  inventory: [],
+  choices: {},
+  scene2Choice: null, /* 'ash-gate' or 'scholar-quarter' */
+  combatResult: null, /* 'win' or 'lose' */
+  scene: 'S1',
+  step: 0,
+  typing: false,
+  waiting: false,
+};
+
+/* ---- Ambient Audio ---- */
+let audioCtx = null;
+let droneNode = null;
+function initAudio() {
+  try {
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    droneNode = audioCtx.createOscillator();
+    const gain = audioCtx.createGain();
+    droneNode.type = 'sawtooth';
+    droneNode.frequency.value = 55;
+    gain.gain.value = 0.02;
+    droneNode.connect(gain);
+    gain.connect(audioCtx.destination);
+    droneNode.start();
+    /* Low hum modulation */
+    const lfo = audioCtx.createOscillator();
+    const lfoGain = audioCtx.createGain();
+    lfo.frequency.value = 0.3;
+    lfoGain.gain.value = 5;
+    lfo.connect(lfoGain);
+    lfoGain.connect(droneNode.frequency);
+    lfo.start();
+    audioCtx.resume();
+  } catch(e) {}
+}
+function playTone(f,d,v){
+  if(!audioCtx) return;
+  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+  o.type='sine';o.frequency.value=f;
+  g.gain.value=v||0.06;
+  g.gain.exponentialRampToValueAtTime(0.001,audioCtx.currentTime+d);
+  o.connect(g);g.connect(audioCtx.destination);o.start();o.stop(audioCtx.currentTime+d);
+}
+function playClick() { playTone(300,0.04,0.03); }
+function playReveal() { playTone(440,0.08,0.04); }
+function playCombatHit() { playTone(180,0.12,0.08); setTimeout(()=>playTone(150,0.15,0.06),80); }
+function playCombatMiss() { playTone(250,0.06,0.04); }
+function playSuccess() { playTone(440,0.1,0.05);setTimeout(()=>playTone(550,0.1,0.04),100);setTimeout(()=>playTone(660,0.2,0.04),200); }
+function playDanger() { playTone(180,0.2,0.06); }
+
+/* ============================================================
+   SCENE DATA — All narrative text, choices, and branches
+   ============================================================ */
+
+const SCENES = {
+  S1: {
+    title: 'The Impossible Message',
+    narrative: [
+      'The paper is in your hand before you understand how it got there.',
+      '',
+      'You were alone. The room — the chest, the locked cabinet — has been yours and no one else\'s. You know this the way you know your own handwriting: not because you checked, but because you would have noticed otherwise.',
+      '',
+      'The paper is folded with precision. It is dry. It smells of ash, and underneath the ash, iron — not blood, not rust, but the mineral smell of something cold and worked. Underneath the iron, rain on old stone: the smell of a place that was once open to the sky and has not been for a long time.',
+      '',
+      'You read the words. They are few. You read them once and understand them. You read them again and cannot explain why you already know where the Ash Gate is.',
+      '',
+      '"You are needed. The Remnant. The Ash Gate. Come before the drum strikes third-hour."',
+      '',
+      'No signature. No date. You have never heard the name Remnant. You have never been to Kazumori.',
+      '',
+      'Your hand is still holding the paper. The smell is already fading.',
+    ],
+    choices: [
+      { label: 'Go to the Ash Gate', next: 'S2A', note: 'ash-gate' },
+      { label: 'Seek the Scholar\'s Quarter', next: 'S2B', note: 'scholar-quarter' },
+      { label: 'Follow the crowd — see where it leads', next: 'S2B', note: 'follow-crowd' },
+    ],
+  },
+
+  S2A: {
+    title: 'The Ash Gate',
+    narrative: [
+      'The gate is older than anything you have ever touched.',
+      '',
+      'Iron bands run horizontal across wood that has gone the color of charcoal. Someone painted seven concentric circles on it in actual charcoal — a ward, or an administrative mark, or a joke that calcified into tradition. Two of the circles are still visible. The rest are ghosts.',
+      '',
+      'There are no guards. A chain loops through the iron handle, terminating in a lock that has not been opened in years. A small plant has established itself in the chain\'s lowest link and looks completely untroubled.',
+      '',
+      'Your fingers find the stone — the false face, thirty feet west of the gate, almost invisible. A single stone, slightly newer than its neighbors, set with mortar that is a half-shade lighter than the rest.',
+      '',
+      'You press the upper-right corner. It swings inward.',
+      '',
+      'The passage behind it is dark and smells of old cookfire smoke. At the far end: a wooden door, no lock, that opens into an alley. You emerge into a city that does not know you are here.',
+      '',
+      'Kazumori spreads before you — the Upper City in pale stone, the Lower City cascading in tile and timber and rope. Smoke rises from a thousand cookfires. The sky to the east is cracked open in a seam of black that the birds navigate around.',
+      '',
+      'The drum has not yet struck. You have time. You move into the city.',
+    ],
+    choices: [
+      { label: 'Head toward the market', next: 'S3', note: '' },
+      { label: 'Search for the Remnant\'s mark', next: 'S3', note: '' },
+    ],
+  },
+
+  S2B: {
+    title: 'The Scholar\'s Quarter',
+    narrative: [
+      'The streets of the Lower City do not run straight. They follow the logic of the slope, narrowing and widening without warning, organized by trade cluster rather than civic planning.',
+      '',
+      'A woman at a corner stall sells paper that has been used on one side — the blank side is still good, she says, and the Lower City does not waste anything. She does not look at you when she says it, but her hand moves to a specific stack as you approach. On the top sheet, drawn in faint charcoal: the same broken circle from your message.',
+      '',
+      'The scholar\'s door is unmarked. You knock. A voice tells you to enter.',
+      '',
+      'The room is small and warm, lit by a single oil lamp that burns without smoke. Shelves of books line the walls — spines held in place by a strip of wood nailed across them, more concerned with stability than display. The woman behind the table has ink-stained hands and the particular stillness of someone who is deciding whether to trust you.',
+      '',
+      '"You found the message," she says. It is not a question.',
+    ],
+    choices: [
+      { label: '"Tell me what this means."', next: 'S3', note: '' },
+      { label: '"Who are you?"', next: 'S3', note: '' },
+    ],
+  },
+
+  S3: {
+    title: 'The Market of Shards',
+    narrative: [
+      'The market is crowded enough that you do not see them until they are already close.',
+      '',
+      'They step out of the flow of bodies the way stones step out of a current — without hurry, without apology, simply present where they were not a moment before. Three of them. Dressed in grey-black, layered, dust-colored from travel. And they are wrong in a way that takes a moment to name.',
+      '',
+      'They do not look at anything. Not the stalls, not the people scrambling out of their path, not the child who drops a jar and stands frozen as they pass within arm\'s reach. They move with the economy of things that have already calculated the exact path from here to there.',
+      '',
+      'One of them is carrying something wrapped in dark cloth — wrapped carefully, the way you would wrap something that does not like to be touched.',
+      '',
+      'They are going to pass you. Or you are going to stop them.',
+    ],
+    /* Combat is handled by the engine, not narrative text. */
+    combat: true,
+    choices: [], /* filled dynamically by combat result */
+  },
+
+  S4A: {
+    title: 'Sienne Finds You',
+    narrative: [
+      'The market has not stopped moving. It simply flowed around the fight the way water flows around a stone, and now that the stone is gone, it is flowing back.',
+      '',
+      'Someone is standing at the edge of the stall you are leaning against. She is small, compact, dressed like someone who works in a household that can almost afford her. Her hands are ink-stained. She holds her own wrist, lightly.',
+      '',
+      '"You made quite a scene," she says. "That was not the subtle approach."',
+      '',
+      'She waits. When you do not respond, she continues: "I have been watching you for four weeks. You are not what I expected, and anyway — here we are."',
+      '',
+      'She says the word "anyway" as if it changes something between you. It does. Something in her register shifts. She becomes, if not warm, then real.',
+      '',
+      '"You came through the Ash Gate," she says. "Good. That gate is older than most of the Upper City\'s maps. I\'m Sienne. The Remnant. I have someone you need to meet."',
+    ],
+    choices: [
+      { label: 'Follow Sienne into the Lower City', next: 'S5', note: '' },
+      { label: '"How did you find me?"', next: 'S5', note: '' },
+    ],
+  },
+
+  S4B: {
+    title: 'The Interrogation Room',
+    narrative: [
+      'You wake to a ceiling that does not belong to any building you entered willingly.',
+      '',
+      'The room is small. No windows. A single lamp on a table. The walls are stone, undressed, the natural surface of the rock left exposed. You are underground.',
+      '',
+      'A woman sits across from you. She does not look like a jailer. Ink-stained hands rest on the table, still, watching you the way one watches water to see what it will do next.',
+      '',
+      '"You fought three relic hunters in the Market of Shards," she says. "You lost. The garrison found you before they could finish the job. I paid them to release you into my custody. You are in debt to me now. My name is Sienne. You are going to hear what I have to say."',
+      '',
+      'She waits. Not for permission. For acknowledgment.',
+    ],
+    choices: [
+      { label: 'Listen to Sienne', next: 'S5', note: '' },
+      { label: 'Ask about the relics', next: 'S5', note: '' },
+    ],
+  },
+
+  S5: {
+    title: 'Yasha and The Remnant',
+    narrative: [
+      'Sienne leads you deep into the Lower City, past the last stalls of the Lacquered Lamp night market, through a door that looks like a badly repaired section of wall.',
+      '',
+      'The room beyond is windowless. A man sits at the table. He is older than you expected — grey at the temples, his face shaped by the weight of choices that cannot be unmade. His right hand is covered by a glove that goes past his wrist. He keeps it still, deliberately, as if he does not want attention drawn to it.',
+      '',
+      'He looks at you. He takes his time. When he speaks, his voice is quiet in a way that makes silence seem louder.',
+      '',
+      '"You received a message. You came. Most people do not come. The ones who do — they are the ones the relics choose."',
+      '',
+      'He leans forward slightly. "My name is Yasha. I have been leading the Remnant for thirty-one years. In that time, I have watched seven relic carriers walk into this room. Five of them are dead. One left. One is sitting where you are now."',
+      '',
+      '"The relics are waking up. Something is collecting them. We are running out of time. I am going to tell you what we know, and then you are going to decide if you want to stay."',
+    ],
+    choices: [
+      { label: 'Stay with the Remnant', next: 'END', note: 'joined-remnant' },
+      { label: 'Ask about the relics', next: 'END', note: 'asked-about-relics' },
+      { label: 'Ask about the message', next: 'END', note: 'asked-about-message' },
+    ],
+  },
+
+  END: {
+    title: 'Chapter Complete',
+    narrative: [
+      'Yasha does not smile when you make your choice. He nods once, the way a man nods when something that could have gone wrong has not.',
+      '',
+      '"Then we begin," he says.',
+      '',
+      'He places a token on the table — a disc of dark wood, polished by handling, one side smooth and the other marked with a broken circle. He pushes it toward you.',
+      '',
+      '"Keep it with you. If you are alone and need to reach us, leave it where you would look for a message. Someone will find it. Someone will come."',
+      '',
+      'You close your fingers around the token. It is lighter than it looks. The carved lines are smooth, worn by the touch of everyone who has held it before you.',
+      '',
+      'The message brought you here. The choice was yours.',
+      '',
+      'The first chapter ends. The next one begins in the dark.',
+    ],
+    choices: [], /* end screen */
+  },
+};
+
+/* ============================================================
+   COMBAT ENGINE
+   ============================================================ */
+let combatState = null;
+function initCombat() {
+  combatState = {
+    round: 0,
+    maxRounds: 3,
+    playerWins: 0,
+    enemyWins: 0,
+    rolling: false,
+    showResult: false,
+    resultText: '',
+    done: false,
+    history: [],
+  };
+}
+function doCombatRound() {
+  if (combatState.done || combatState.round >= combatState.maxRounds) return;
+  combatState.rolling = true;
+  combatState.round++;
+  combatState.showResult = false;
+  combatState.resultText = '';
+}
+function resolveCombatRound(playerRoll, enemyRoll) {
+  let label = '';
+  if (playerRoll > enemyRoll) {
+    combatState.playerWins++;
+    combatState.history.push({ round: combatState.round, playerRoll, enemyRoll, result: 'hit' });
+    if (playerRoll - enemyRoll >= 8) {
+      label = 'CRITICAL HIT. Your strike lands with devastating force. The relic hunter staggers back.';
+    } else {
+      label = 'HIT. Your blade finds its mark. The relic hunter gives ground.';
+    }
+  } else if (playerRoll < enemyRoll) {
+    combatState.enemyWins++;
+    combatState.history.push({ round: combatState.round, playerRoll, enemyRoll, result: 'miss' });
+    if (enemyRoll - playerRoll >= 8) {
+      label = 'CRITICAL BLOW. Their weapon connects — a sharp pain, a stumble. You are losing ground.';
+      PS.hp--;
+    } else {
+      label = 'MISS. Their blade deflects yours. You reset your stance.';
+    }
+  } else {
+    combatState.history.push({ round: combatState.round, playerRoll, enemyRoll, result: 'tie' });
+    label = 'CLASH. Steel meets steel. Neither yields. The air rings with the sound.';
+  }
+  combatState.resultText = label;
+  combatState.showResult = true;
+
+  if (combatState.round >= combatState.maxRounds) {
+    combatState.done = true;
+    if (combatState.playerWins >= 2) {
+      PS.combatResult = 'win';
+    } else {
+      PS.combatResult = 'lose';
+    }
+  }
+}
+
+/* ============================================================
+   PHASER SCENES
+   ============================================================ */
+
+class BootScene extends Phaser.Scene {
+  constructor() { super('BootScene'); }
+  create() { this.scene.start('MenuScene'); }
+}
+
+class MenuScene extends Phaser.Scene {
+  constructor() { super('MenuScene'); }
+  create() {
+    const W=CANVAS_W, H=CANVAS_H, cx=W/2, cy=H/2;
+    this.cameras.main.setBackgroundColor('#0a0a0f');
+
+    /* Decorative border */
+    const g=this.add.graphics();
+    g.lineStyle(1,0x3b2a1a,0.5); g.strokeRect(60,60,W-120,H-120);
+
+    /* Title */
+    this.add.text(cx,130,'KAKURIYO',{
+      fontFamily:'"Courier New",monospace',fontSize:'34px',color:'#7a6a4a',letterSpacing:8
+    }).setOrigin(0.5);
+
+    this.add.text(cx,175,'— The Impossible Message —',{
+      fontFamily:'"Courier New",monospace',fontSize:'15px',color:'#5a4a3a',letterSpacing:4
+    }).setOrigin(0.5);
+
+    /* Subtitle */
+    this.add.text(cx,230,'An interactive narrative from the dark fantasy world\nof Kakuriyo.',{
+      fontFamily:'"Courier New",monospace',fontSize:'13px',color:'#8a7a5a',align:'center',lineSpacing:5
+    }).setOrigin(0.5);
+
+    this.add.text(cx,290,'A message appears where it could not be.\nA name you have never heard.\nA gate in a city you do not know.',{
+      fontFamily:'"Courier New",monospace',fontSize:'12px',color:'#6a5a4a',align:'center',lineSpacing:6
+    }).setOrigin(0.5);
+
+    this.add.text(cx,360,'The relics choose. You are the one who answered.',{
+      fontFamily:'"Courier New",monospace',fontSize:'11px',color:'#4a3a2a',fontStyle:'italic',align:'center'
+    }).setOrigin(0.5);
+
+    /* Blink click prompt */
+    const clickText=this.add.text(cx,440,'[  CLICK TO BEGIN  ]',{
+      fontFamily:'"Courier New",monospace',fontSize:'17px',color:'#7a6a4a',letterSpacing:4
+    }).setOrigin(0.5);
+    this.tweens.add({targets:clickText,alpha:0.2,duration:800,yoyo:true,repeat:-1,ease:'Sine.easeInOut'});
+
+    this.add.text(cx,510,'Your choices shape the story.\nCombat is decided by the dice.',{
+      fontFamily:'"Courier New",monospace',fontSize:'10px',color:'#3a2a1a',align:'center',lineSpacing:4
+    }).setOrigin(0.5);
+
+    this.input.once('pointerdown',()=>{
+      initAudio();
+      this.cameras.main.fadeOut(500,10,10,15);
+      this.cameras.main.once('camerafadeoutcomplete',()=>this.scene.start('GameScene'));
+    });
+    this.input.keyboard.once('keydown',()=>{
+      initAudio();
+      this.cameras.main.fadeOut(500,10,10,15);
+      this.cameras.main.once('camerafadeoutcomplete',()=>this.scene.start('GameScene'));
+    });
+    document.getElementById('input-indicator').classList.add('active');
+  }
+  shutdown(){document.getElementById('input-indicator').classList.remove('active');}
+}
+
+class GameScene extends Phaser.Scene {
+  constructor(){super('GameScene');}
+
+  create(){
+    const W=CANVAS_W, H=CANVAS_H, cx=W/2, cy=H/2;
+    this.W=W; this.H=H; this.cx=cx;
+    this.cameras.main.setBackgroundColor('#0a0a0f');
+    this.cameras.main.fadeIn(500,10,10,15);
+
+    /* Reset player state */
+    Object.assign(PS, { hp:5, maxHp:5, inventory:[], choices:{}, scene2Choice:null, combatResult:null, scene:'S1', step:0, typing:false, waiting:false });
+
+    /* Text area */
+    this.narrationText = this.add.text(cx-350, 45, '', {
+      fontFamily:'"Courier New",monospace',
+      fontSize:'13px',
+      color:'#c4b5a0',
+      wordWrap:{width:700},
+      lineSpacing:5,
+      alpha:0,
+    });
+
+    /* Choice buttons container */
+    this.buttons = [];
+
+    /* Combat overlay */
+    this.combatOverlay = this.add.container(0,0).setVisible(false).setDepth(20);
+    const overlayBg = this.add.rectangle(cx,cy,W,H,0x0a0a0f,0.92).setOrigin(0.5);
+    this.combatDieText = this.add.text(cx,cy-60,'20',{
+      fontFamily:'"Courier New",monospace',fontSize:'72px',color:'#c4b5a0'
+    }).setOrigin(0.5);
+    this.combatLabel = this.add.text(cx,cy+20,'',{
+      fontFamily:'"Courier New",monospace',fontSize:'14px',color:'#8a7a5a',wordWrap:{width:500},align:'center',lineSpacing:4
+    }).setOrigin(0.5);
+    this.combatScore = this.add.text(cx,cy+120,'',{
+      fontFamily:'"Courier New",monospace',fontSize:'11px',color:'#5a4a3a',align:'center',lineSpacing:3
+    }).setOrigin(0.5);
+    this.combatRollBtn = this.add.text(cx,cy+180,'[ ROLL ]',{
+      fontFamily:'"Courier New",monospace',fontSize:'16px',color:'#7a6a4a'
+    }).setOrigin(0.5).setInteractive({useHandCursor:true});
+    this.combatRollBtn.on('pointerover',()=>this.combatRollBtn.setColor('#c9a96e'));
+    this.combatRollBtn.on('pointerout',()=>this.combatRollBtn.setColor('#7a6a4a'));
+    this.combatOverlay.add([overlayBg,this.combatDieText,this.combatLabel,this.combatScore,this.combatRollBtn]);
+
+    /* End screen overlay */
+    this.endOverlay = this.add.container(0,0).setVisible(false).setDepth(25);
+    const endBg = this.add.rectangle(cx,cy,W,H,0x0a0a0f,0.95).setOrigin(0.5);
+    this.endTitle = this.add.text(cx,60,'— Chapter One Complete —',{
+      fontFamily:'"Courier New",monospace',fontSize:'18px',color:'#7a6a4a',letterSpacing:3
+    }).setOrigin(0.5);
+    this.endSummary = this.add.text(cx,140,'',{
+      fontFamily:'"Courier New",monospace',fontSize:'12px',color:'#8a7a5a',wordWrap:{width:600},align:'center',lineSpacing:4
+    }).setOrigin(0.5);
+    this.endQuote = this.add.text(cx-200,300,'',{
+      fontFamily:'"Courier New",monospace',fontSize:'11px',color:'#5a4a3a',fontStyle:'italic',wordWrap:{width:500},align:'center',lineSpacing:4
+    }).setOrigin(0,0.5);
+    this.endRestart = this.add.text(cx,450,'[ PLAY AGAIN ]',{
+      fontFamily:'"Courier New",monospace',fontSize:'15px',color:'#7a6a4a',letterSpacing:3
+    }).setOrigin(0.5).setInteractive({useHandCursor:true});
+    this.endRestart.on('pointerover',()=>this.endRestart.setColor('#c9a96e'));
+    this.endRestart.on('pointerout',()=>this.endRestart.setColor('#7a6a4a'));
+    this.endRestart.on('pointerdown',()=>{
+      playClick();
+      this.scene.restart();
+    });
+    this.endOverlay.add([endBg,this.endTitle,this.endSummary,this.endQuote,this.endRestart]);
+
+    /* HP bar */
+    this.hpLabel = this.add.text(20,20,'HP:',{
+      fontFamily:'"Courier New",monospace',fontSize:'11px',color:'#5a4a3a'
+    }).setDepth(1);
+    this.hpBarBg = this.add.rectangle(55,27,80,12,0x1a1a2e).setOrigin(0,0.5).setDepth(1);
+    this.hpBarFill = this.add.rectangle(56,27,78,10,0x5a3a3a).setOrigin(0,0.5).setDepth(1);
+    this.hpLabel.setAlpha(0); this.hpBarBg.setAlpha(0); this.hpBarFill.setAlpha(0);
+
+    /* Scene label updater */
+    this.sceneLabel = document.getElementById('scene-label');
+    this.invLabel = document.getElementById('inv-label');
+
+    /* Start first scene */
+    this.curScene = null;
+    this.typingTimer = null;
+    this.bufferText = '';
+    this.bufferIndex = 0;
+    this.currentChoices = [];
+
+    this.showScene('S1');
+  }
+
+  showScene(id) {
+    this.curScene = id;
+    PS.scene = id;
+    PS.step = 0;
+    this.clearChoices();
+    this.narrationText.setAlpha(0);
+
+    const scene = SCENES[id];
+    if (!scene) return;
+
+    this.sceneLabel.textContent = scene.title;
+    this.invLabel.textContent = PS.inventory.length > 0 ? PS.inventory.join(', ') : '---';
+
+    /* Update HP bar visibility */
+    if (scene.combat || id === 'END') {
+      this.hpLabel.setAlpha(1);
+      this.hpBarBg.setAlpha(1);
+      this.hpBarFill.setAlpha(1);
+      this.updateHpBar();
+    }
+
+    if (scene.combat) {
+      this.startCombat();
+    } else {
+      this.typeNarrative(scene.narrative, () => {
+        if (scene.choices && scene.choices.length > 0) {
+          this.showChoices(scene.choices);
+        }
+      });
+    }
+  }
+
+  updateHpBar() {
+    const pct = Math.max(0, PS.hp / PS.maxHp);
+    const totalW = 78;
+    this.hpBarFill.setSize(totalW * pct, 10);
+    if (pct <= 0.3) this.hpBarFill.setFillStyle(0x8b2020);
+    else if (pct <= 0.6) this.hpBarFill.setFillStyle(0x8a6a2a);
+    else this.hpBarFill.setFillStyle(0x5a3a3a);
+  }
+
+  /* ---- Typewriter ---- */
+  typeNarrative(lines, onComplete) {
+    PS.typing = true;
+    PS.waiting = false;
+    this.narrationText.setAlpha(1);
+    this.narrationText.setText('');
+
+    const fullText = lines.join('\n');
+    this.bufferText = fullText;
+    this.bufferIndex = 0;
+    this.typeTimer = this.time.addEvent({
+      delay: 16,
+      callback: () => {
+        if (this.bufferIndex >= this.bufferText.length) {
+          this.typeTimer.remove();
+          PS.typing = false;
+          PS.waiting = true;
+          if (onComplete) setTimeout(()=>onComplete(), 300);
+          return;
+        }
+        const chunkSize = 1 + Math.floor(Math.random() * 2);
+        const end = Math.min(this.bufferIndex + chunkSize, this.bufferText.length);
+        const chunk = this.bufferText.substring(this.bufferIndex, end);
+        this.narrationText.setText(this.narrationText.text + chunk);
+        this.bufferIndex = end;
+      },
+      loop: true,
+    });
+  }
+
+  /* ---- Choices ---- */
+  showChoices(choices) {
+    this.currentChoices = choices;
+    this.clearChoices();
+    const cx = this.cx;
+    const startY = 430;
+
+    choices.forEach((c, i) => {
+      const y = startY + i * 45;
+      const bg = this.add.rectangle(cx, y, 400, 32, 0x1a1525, 0.8)
+        .setInteractive({useHandCursor:true})
+        .setDepth(5)
+        .setAlpha(0);
+
+      bg.on('pointerover', () => { bg.setFillStyle(0x2a1a10, 0.9); playClick(); });
+      bg.on('pointerout', () => bg.setFillStyle(0x1a1525, 0.8));
+      bg.on('pointerdown', () => {
+        playClick();
+        const sceneId = this.curScene;
+        PS.choices[sceneId] = c.label;
+        if (sceneId === 'S1') PS.scene2Choice = c.note;
+        this.clearChoices();
+        this.narrationText.setAlpha(0);
+        this.showScene(c.next);
+      });
+
+      const label = this.add.text(cx, y, '['+c.label+']', {
+        fontFamily:'"Courier New",monospace',
+        fontSize:'12px',
+        color:'#8a7a5a',
+      }).setOrigin(0.5).setDepth(6).setAlpha(0);
+
+      /* Fade in */
+      this.tweens.add({
+        targets: [bg, label],
+        alpha: 1,
+        duration: 400,
+        delay: i * 150,
+        ease: 'Power1',
+      });
+
+      this.buttons.push(bg, label);
+    });
+  }
+
+  clearChoices() {
+    this.buttons.forEach(b => { if (b && b.destroy) b.destroy(); });
+    this.buttons = [];
+    this.currentChoices = [];
+  }
+
+  /* ---- Combat ---- */
+  startCombat() {
+    initCombat();
+    this.combatOverlay.setVisible(true);
+    this.combatRollBtn.setVisible(true);
+    this.combatScore.setVisible(false);
+    this.combatRollBtn.setAlpha(0);
+    this.combatDieText.setText('20');
+    this.combatLabel.setText('Three relic hunters stand between you and your destination. You draw your blade.');
+
+    /* Show the narrative text below */
+    this.narrationText.setText(SCENES.S3.narrative.slice(0,8).join('\n'));
+    this.narrationText.setAlpha(1);
+
+    this.tweens.add({targets:this.combatRollBtn, alpha:1, duration:500, delay:1200});
+
+    this.combatRollBtn.removeAllListeners('pointerdown');
+    this.combatRollBtn.on('pointerdown', () => {
+      if (combatState.rolling || combatState.done) return;
+      doCombatRound();
+      this.combatRollBtn.setVisible(false);
+      this.animateDiceRoll();
+    });
+  }
+
+  animateDiceRoll() {
+    const die = this.combatDieText;
+    let rollCount = 0;
+    const rollTimer = this.time.addEvent({
+      delay: 60,
+      callback: () => {
+        const fakeRoll = 1 + Math.floor(Math.random() * 20);
+        die.setText('' + fakeRoll);
+        die.setColor('#a89880');
+        rollCount++;
+        if (rollCount >= 15) {
+          rollTimer.remove();
+          /* Final roll */
+          const enemyRoll = 1 + Math.floor(Math.random() * 20);
+          const playerRoll = 1 + Math.floor(Math.random() * 20);
+          die.setText('' + playerRoll);
+          die.setColor('#c9a96e');
+          this.combatDieText.setY(this.cy - 80);
+
+          this.combatScore.setVisible(true);
+          this.combatScore.setText('Your roll: ' + playerRoll + '   |   Enemy roll: ' + enemyRoll);
+
+          resolveCombatRound(playerRoll, enemyRoll);
+          this.combatLabel.setText(combatState.resultText);
+
+          if (combatState.resultText.startsWith('CRITICAL HIT') || combatState.resultText.startsWith('HIT')) {
+            playCombatHit();
+          } else if (combatState.resultText.startsWith('CRITICAL BLOW')) {
+            playDanger();
+            this.updateHpBar();
+          } else {
+            playCombatMiss();
+          }
+
+          this.time.delayedCall(1800, () => {
+            if (combatState.done) {
+              this.finishCombat();
+            } else {
+              this.combatRollBtn.setVisible(true);
+              this.combatRollBtn.setAlpha(0);
+              this.tweens.add({targets:this.combatRollBtn, alpha:1, duration:400});
+            }
+          });
+        }
+      },
+      loop: true,
+    });
+  }
+
+  finishCombat() {
+    this.combatOverlay.setVisible(false);
+    this.combatRollBtn.setVisible(false);
+    this.narrationText.setAlpha(0);
+
+    if (PS.combatResult === 'win') {
+      playSuccess();
+      this.showScene('S4A');
+    } else {
+      playDanger();
+      PS.hp = Math.max(1, PS.hp);
+      this.updateHpBar();
+      this.showScene('S4B');
+    }
+  }
+
+  /* ---- End Screen ---- */
+  showEndScreen() {
+    const scene = SCENES.END;
+    if (!scene) return;
+    this.narrationText.setAlpha(0);
+    this.clearChoices();
+
+    const summaryLines = [];
+    summaryLines.push('You reached the Remnant.');
+    if (PS.scene2Choice === 'ash-gate') summaryLines.push('Entered Kazumori through the old Ash Gate.');
+    else summaryLines.push('Found your way through the Scholar\'s Quarter.');
+    if (PS.combatResult === 'win') summaryLines.push('Defeated the relic hunters in the Market of Shards.');
+    else summaryLines.push('Fell to the relic hunters but survived.');
+    const finalChoice = PS.choices['S5'] || 'Joined the Remnant.';
+    summaryLines.push(finalChoice);
+
+    this.endSummary.setText(summaryLines.join('\n'));
+
+    /* Pick quote based on final choice */
+    let quote = '"The relics choose. You are the person standing on the other side."';
+    if (PS.choices['S5'] && PS.choices['S5'].indexOf('message') > -1) {
+      quote = '"A message that should not exist. A courier who could not ignore it. The relics found their crack."';
+    } else if (PS.choices['S5'] && PS.choices['S5'].indexOf('relics') > -1) {
+      quote = '"The first rule of relic work: they are older than everything you know. Respect that."';
+    }
+    this.endQuote.setText(quote);
+
+    this.time.delayedCall(500, () => {
+      this.endOverlay.setVisible(true);
+      playSuccess();
+    });
+  }
+
+  update() {
+    /* If we're in END scene but end overlay not yet shown, show it */
+    if (this.curScene === 'END' && !this.endOverlay.visible) {
+      this.showEndScreen();
+    }
+  }
+}
+
+/* ============================================================
+   PHASER CONFIG
+   ============================================================ */
+const config = {
+  type: Phaser.AUTO,
+  width: CANVAS_W,
+  height: CANVAS_H,
+  parent: 'phaser-container',
+  backgroundColor: '#0a0a0f',
+  scene: [BootScene, MenuScene, GameScene],
+  input: { keyboard: { target: window } },
+  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH },
+  audio: { noAudio: true },
+  render: { antialias: false },
+};
+
+const game = new Phaser.Game(config);
+
+/* Ensure keyboard fallback */
+document.addEventListener('keydown', (e) => {
+  const key = e.key;
+  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',
+        'w','W','a','A','s','S','d','D',' ','Enter'].includes(key)) {
+    e.preventDefault();
+  }
+});
+
+/* R key restart */
+document.addEventListener('keydown', (e) => {
+  if ((e.key === 'r' || e.key === 'R') && game.scene.isActive('GameScene')) {
+    const gs = game.scene.getScene('GameScene');
+    if (gs && gs.curScene === 'END') {
+      gs.scene.restart();
+    }
+  }
+});
+
+console.log('Kakuriyo — The Impossible Message loaded.');
+</script>
+</body>
+</html>

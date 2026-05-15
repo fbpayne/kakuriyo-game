@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kakuriyo — The Remnant's Trial</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.60.0/phaser.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{
+  background:#07070d;
+  display:flex;justify-content:center;align-items:center;
+  min-height:100vh;min-height:100dvh;
+  font-family:'Courier New','Courier',monospace;
+  color:#b8a890;overflow:hidden;
+  user-select:none;
+}
+#game-wrapper{
+  position:relative;
+  background:#0a0a14;
+  border:1px solid #1e140c;
+  box-shadow:0 0 80px rgba(40,0,0,0.2),inset 0 0 60px rgba(0,0,0,0.5);
+  border-radius:1px;padding:8px;
+}
+#game-wrapper::before{
+  content:'';position:absolute;top:0;left:0;right:0;bottom:0;
+  pointer-events:none;
+  background:radial-gradient(ellipse at center,transparent 60%,rgba(0,0,0,0.4) 100%);
+}
+canvas{display:block;cursor:default;border-radius:1px;position:relative;z-index:1}
+</style>
+</head>
+<body>
+<div id="game-wrapper"><div id="phaser-root"></div></div>
+<script>
+// ===== SCENE DATA (embedded from Godot game) =====
+const SCENE_DATA = {
+  "CH2_COMBAT":{"title":"The Watcher's Trial","narrative":"The Watcher does not attack. But the corridor responds.\n\nThree stone discs \u2014 markers set into the walls at equidistant intervals \u2014 detach from their settings. They do not fall. They hover. The discs are warm to the touch, as warm as the white growth, as warm as the substrate records, as warm as everything in this buried city that has been waiting for someone to arrive.\n\nThey move. Not toward us \u2014 around us. Circling, shifting, forming a perimeter. The air pressure changes. The Watcher has set its guard in motion, and the guard has decided we are worth testing before it lets us pass.\n\nThe discs accelerate. The combat is not against flesh. It is against stone that has been trained to resist, against four centuries of accumulated vigilance, against the Fifth Empire's last line of defense before the Crown.","choices":[],"combat":true},
+  "CH2_CROWN":{"title":"L4-15: The Hollow Crown","narrative":"The room at the end of the corridor has no writing on its walls. No carvings. No growth. Nothing.\n\nIn a building where every other surface has been used to say something, this room chose to say nothing. The silence is the loudest thing I have heard since descending.\n\nThe pedestal at the center is octagonal. The object on it does not reflect my torchlight. It receives the light and gives nothing back \u2014 a crown, a circlet, small and dark-metaled, unadorned except for script on the inner band that I cannot read.\n\nThe Hollow Crown. Teshen's last intention. A question that has been waiting three hundred years for someone to answer it. I feel the question before I hear it \u2014 a pressure behind my ribs, a presence that is not mine, a sentence that begins and does not end: 'Who has the right to\u2014'\n\nThe sentence is incomplete. Teshen was unmade before he could finish it. The Crown holds the unfinished question the way a held breath holds waiting.","choices":[{"label": "Take the Crown \u2014 attune to it", "next": "CH2_END", "note": "took-crown"}, {"label": "Let Yasha take it \u2014 he is ready", "next": "CH2_END", "note": "yasha-took-crown"}],"combat":false},
+  "CH2_END":{"title":"The Beginning of the Journey","narrative":"The Crown is in my hands. It is lighter than it should be. It is heavier than I can carry. The question lodges behind my ribs: 'Who has the right to\u2014' I do not have the answer. Not yet.\n\nBut I have the Crown. And the Crown is the first of three. The journey has only begun.\n\nThe Impossible Message was the beginning. The descent into the dark was the next step. The relics of intention do not wait. They choose. And you have been chosen.","choices":[{"label": "Begin Chapter 2 \u2014 Descend to Layer Four", "next": "CH2_OPEN", "note": "continue-to-ch2"}, {"label": "Continue to Chapter 3 \u2014 The Ashlands", "next": "CH3_OPEN", "note": "continue-to-ch3"}, {"label": "Return to Menu", "next": "END", "note": "return-menu"}],"combat":false},
+  "CH2_HALL":{"title":"L4-1: The Hall of Silence","narrative":"The Entry Hall is larger than the shaft above it. Eighty feet deep. Sixty feet wide. A ceiling forty feet high \u2014 high enough that my torchlight does not reach it, high enough that the darkness above feels like a second room pressing down on the first.\n\nOn the walls: figures. Carved into the stone in hierarchical rows, standing with the specific stillness of people who knew they were being watched by something that would outlast them. The highest figures \u2014 the ones nearest the ceiling \u2014 hold nothing. Their hands are empty. This was the Fifth Empire's philosophy: power demonstrated through the absence of possessions.\n\nThe floor is clean. Not clean in the way that sealed rooms are clean. Clean in the way that something has been keeping it clean, for a very long time.\n\nI test the floor tiles. Flat. The white growth in the joints is paper-textured, warm to the touch. Sienne crouches beside me. She does not speak. She does not need to. The silence here is not empty \u2014 it is maintained.\n\nYasha speaks. His voice is flat, dead, absorbed by the architecture. 'The Crown is ahead. Through the corridor at the far end. We keep moving.'","choices":[{"label": "Examine the frieze \u2014 read the empty hands", "next": "CH2_STUDY", "note": "examine-frieze"}, {"label": "Move toward the far exit \u2014 the corridor", "next": "CH2_WATCHER", "note": "move-forward"}],"combat":false},
+  "CH2_OPEN":{"title":"The Throat","narrative":"The shaft descends like the throat of something that swallowed cities.\n\nI am on the rope before I can think about it. Yasha went first. Then Kuro. Then Sienne. I follow because following is what I do now \u2014 because the message in my pocket told me to come, and coming led here, to a vertical tunnel in the Undercroft that the maps do not show.\n\nThe rope is old. The knots are older. The walls of the shaft are worked stone \u2014 Fifth Empire, deliberate and precise \u2014 but the handholds are natural, worn by centuries of something that climbed before the empire sealed the entrance. The air changes as I descend. The Undercroft's damp recedes. In its place: old administrative dust, dry and mineral, the specific quality of a space that has been closed for so long that the air itself has forgotten how to move.\n\nThe bottom is a dark opening. No light emerges from it. The darkness beyond is not the darkness of a room without lamps. It is the darkness of a space that has had four centuries to settle into its own shape. The Throat opens into something vast. I cannot see the far wall.\n\nI step into the Entry Hall. The silence lands first. It lands the way a stone lands in deep water \u2014 immediately, completely, without echo.","choices":[{"label": "Proceed carefully into the Hall", "next": "CH2_HALL", "note": "careful"}, {"label": "Signal Yasha \u2014 test the silence first", "next": "CH2_HALL", "note": "test"}],"combat":false},
+  "CH2_STUDY":{"title":"L4-2: The Antechamber of Records","narrative":"The doorway is smaller than the grand frames of the Entry Hall. Functional. A working person's door. Inside, shelving rises from floor to ceiling \u2014 twenty feet of orderly rows, the dust between them falling in identical columns. Most of the shelves are empty.\n\nMost.\n\nOn the far wall: five items remain. Pressed organic shapes. Flat. The size of books. The texture of something that was alive once and has been made to hold information instead.\n\nThe dust near that shelf has been disturbed. Recently. Something seven feet tall came here alone, handled these records, and left them the way you leave something you want someone else to find.\n\nI touch one of the records. It is warm. Not the warmth of a living thing \u2014 the warmth of something that was handled by a living thing. The surface is smooth, almost soft, and beneath my fingers I feel a vibration: not sound, not movement, but the memory of a language I cannot read. The Fifth Empire's account of the Shattering is in these records. I cannot read it now. But I know I will need to.","choices":[{"label": "Take a record and return to the corridor", "next": "CH2_WATCHER", "note": "took-record"}, {"label": "Leave everything \u2014 the Crown is ahead", "next": "CH2_WATCHER", "note": "left-records"}],"combat":false},
+  "CH2_WATCHER":{"title":"L4-3: The First Corridor","narrative":"The corridor runs ahead, two hundred feet of hexagonal stone tile. The ceiling is twenty feet above \u2014 low enough to touch with a jump, close enough to feel the weight of the stone above. The walls are carved in a script that does not stop. It runs from floor to ceiling, continuous and unbroken, a thousand-voiced accumulation of everything the Fifth Empire wanted remembered.\n\nThe tiles are slightly concave at their centers, with channels between them running toward the far end. Not draining. Collecting.\n\nAt fifty feet: movement. At the edge of my torchlight, a shape crosses the corridor. Tall. Dark. It does not walk toward us. It moves across our path, perpendicular, the way something moves when it is crossing from one room to another in a building it knows by heart.\n\nIt is there for less than a second. Then it is not. I cannot say with certainty that I saw it.\n\nThe Watcher. It has been here for four hundred years. It is not attacking. It is observing.\n\nSienne's voice is barely a whisper: 'Do not challenge it. It is not our enemy. It is testing.'","choices":[{"label": "Stand your ground \u2014 meet its gaze", "next": "CH2_COMBAT", "note": "met-gaze"}, {"label": "Lower your eyes and continue forward", "next": "CH2_COMBAT", "note": "lowered-eyes"}, {"label": "Try to speak \u2014 ask what it guards", "next": "CH2_COMBAT", "note": "spoke"}],"combat":false},
+  "CH3_COMBAT":{"title":"The Ancient One","narrative":"The ash ahead of you rises in a shape that does not belong to the wind.\n\nIt is tall. Not human tall \u2014 older tall. The shape of something that existed before the gods, before the concept of shape had been decided. It moves with a gait that was not designed for this world, that has been adapting to a geography that keeps changing.\n\nThe Ancient One does not see you. It senses you. It senses what you carry \u2014 the Crown's unfinished question resonates in your chest, and the Ancient One knows that resonance. It knew Ikaen. It knew the Crown. It has been waiting beneath the ash for someone to carry it past.\n\nIt does not speak. It does not need to. It attacks, not with malice, but with the mechanical certainty of something that has been set to guard a path and has never stopped guarding it.","choices":[],"combat":true},
+  "CH3_END":{"title":"The Second Relic Awaits","narrative":"The Scar holds its silence. The warmth rises from the glass. The second relic \u2014 the Ashen Meridian \u2014 is somewhere ahead, carried by the Var'uun who have guarded it for six generations.\n\nYou have crossed the Ashlands. You have survived the memory storm. You have faced an Ancient One and stood. The Crown's question still lodges behind your ribs. The Scar's warmth presses against your skin.\n\nThe second part of the journey begins.\n\nThe relics of intention do not wait. They choose. And you have been chosen twice.","choices":[{"label": "Proceed to Chapter 4 \u2014 Continue", "next": "CH4_APPROACH", "note": "continue-to-ch4"}],"combat":false},
+  "CH3_MEMORY":{"title":"The Memory Storm","narrative":"The sky does not darken gradually. It thickens.\n\nThe bruise-purple deepens to black. The wind stops \u2014 not a lull, a cessation. The silence that follows is worse than any sound.\n\nThen the ash rises. Not from the ground \u2014 from the air itself. The divine residue in the atmosphere ignites, and the world becomes the color of an old fire. Red. Deep red. The color of a coal fire at its hottest, scaled to the width of everything.\n\nThe storm does not attack your body. It attacks your memory. You feel something pressing against the edges of your thoughts \u2014 not hostile, not gentle, simply present, the way the past is present when it has unfinished business.\n\nThe Ashlands remember. The gods died here. Their residue lingers in the air, and when the wind stops, the residue rises, and the residue remembers everything.\n\nThe Wisdom of the Storm: those who resist the memory are overwhelmed. Those who let it pass through are left standing.","choices":[],"combat":false},
+  "CH3_OPEN":{"title":"The Threshold","narrative":"The road ends. Not at a gate. Not at a wall. Not at a line.\n\nThe packed earth beneath your feet gives way to something grey and dense. Compacted by centuries. Compacted by the pressure of a god's death. Compacted by wind that never stops.\n\nThe air changes. Cooler. Thinner. Carrying something metallic that settles at the back of your throat and stays. The sky ahead is the color of a bruise at its oldest \u2014 yellow at the edges where the light has given up, deep purple toward the center where it has not.\n\nNothing moves on the plain before you except wind. The wind sounds like it is asking a question it already knows the answer to.\n\nThe Ashlands. They do not welcome visitors. They permit them \u2014 the way a predator permits a smaller creature to walk beneath its gaze.","choices":[{"label": "Step forward \u2014 enter the plain", "next": "CH3_TRAVEL", "note": "stepped-in"}, {"label": "Pause \u2014 read the stones at the threshold", "next": "CH3_TRAVEL", "note": "read-threshold"}],"combat":false},
+  "CH3_SCAR":{"title":"The Rim of the Scar","narrative":"You hear it before you see it. A low resonance in the ground. Felt in the teeth. Felt in the long bones.\n\nThen the ground simply ends.\n\nThe Scar opens before you. A mile wide. Perfectly straight. The walls descend sixty feet and are the color of slag \u2014 grey-black, glassy, smooth in a way that stone is not supposed to be smooth.\n\nThe floor of the canyon is black glass. Warm. Cracked in places. From the cracks rises a light the color of dawn \u2014 grey-pink, directional, purposeful.\n\nThe canyon extends in both directions as far as you can see in the bruise-colored light. It does not deviate. Whatever cut this did not hesitate.\n\nThe wind rises from the canyon rather than crossing the plain. It carries the smell of old metal. And underneath, something else. The smell of a room after someone has been very afraid in it and left.","choices":[{"label": "Descend to the canyon floor", "next": "CH3_END", "note": "descended"}, {"label": "Search the rim for signs of Murak", "next": "CH3_END", "note": "searched-rim"}],"combat":false},
+  "CH3_TRAVEL":{"title":"The Ashen Road","narrative":"The road does not look like a road. It looks like the memory of one \u2014 the grey ground slightly more compressed, slightly smoother, marked every half-mile by cairns of ash-grey stone.\n\nThe cairns speak. A cloth tied tight means we passed here safely. A piece of bone at the base means danger ahead. An object balanced at the top means we are camped nearby.\n\nAt the base of one cairn, someone has scratched a single word in Imperial script: TURNED BACK. They did not elaborate.\n\nThe wind moves across the plain without breaking. Long. Low. Persistent. The sound of something enormous breathing slowly.\n\nYou walk. The ash compresses beneath your boots. The sky does not change. The horizon does not arrive. The Ashlands give you nothing but the path, and the path is the only thing you need.\n\nThe road was not built. It was walked into existence, one cairn at a time, by people who refused to stop.","choices":[{"label": "Follow the road toward the Var'uun camp", "next": "CH3_MEMORY", "note": "toward-caravan"}, {"label": "Search the nearby ruins for shelter", "next": "CH3_MEMORY", "note": "search-ruins"}],"combat":false},
+  "CH4_APPROACH":{"title":"SF-1: The Weeping Gates","narrative":"The road curves. The landscape changes. The Ashlands grey fades by degrees. The sky lightens from bruise-purple to something closer to overcast.\n\nOn the morning of the third day, the pale grass begins. Long. Dry. Silver-green. Bending in a wind that moves across the hillsides with purpose.\n\nThen you see it. A darkness against the hillside. Too regular for rock. Too large for anything ordinary.\n\nStone walls, enormous, built by people who meant them to stand. The Sanctuary sits against a low ridge, its gate open, warm light spilling from within. Above it, the sky is clear. Not the bruise-purple of the Ashlands. Not the grey-white of the Middle Kingdoms. Clear. The blue of deep water. Of morning before it becomes day.\n\nThe vines on the lower walls follow the stonework's lines as if they were planned this way. The gate is open. Something is being preserved here. You can feel the effort of it from the road.","choices":[{"label": "Walk the Path of Penance to the gate", "next": "CH4_PATH", "note": "path-of-penance"}],"combat":false},
+  "CH4_ARCHIVIST":{"title":"SF-5: The Archivist's Study","narrative":"The study is a room that has been filled and emptied and filled again so many times that the walls themselves lean inward \u2014 as if listening.\n\nShelves cover every surface. Crystal spheres the size of fists hold suspended light. Diagrams in an organic script cover every flat surface.\n\nAt the room's center, seated on the floor behind a low table: the Archivist.\n\nIt is larger than you expected. Its proportions are not quite human. It looks at you with the quality of a very precise instrument being brought to bear.\n\nIt speaks first: 'You arrived one day earlier than probability suggested. I have questions before you take what you came for.' It pauses. The silence between its words is different from human silence \u2014 it does not fill it. It lets it exist.\n\nSix questions. It asks about the Crown. The Meridian. The Proving. What you know about the Tongue. Who it was made for. And one question that stops the room cold: 'Why should the cycle break now?'\n\nThe Archivist has watched seven empires collapse. It wants a reason to believe the eighth is different. Your answer will determine what it shares.","choices":[{"label": "Answer honestly \u2014 earn the Archivist's trust", "next": "CH4_COMBAT", "note": "earned-trust"}, {"label": "Be direct \u2014 take the relic, time is short", "next": "CH4_COMBAT", "note": "took-relic-direct"}],"combat":false},
+  "CH4_COMBAT":{"title":"The Sanctuary Guardian","narrative":"The Archivist does not attack. But the Sanctuary responds.\n\nA sound. Not from the building. From the stone beneath it. A vibration that rises through the walls, through the floor, through the air itself. The Relic Commission has arrived. They have breached the outer gate.\n\nThe Archivist stands. It has not stood in three centuries. The movement is slow, deliberate, careful \u2014 the way something stands when it has decided that standing is necessary.\n\n'They are here for the Tongue. They will not take it.' Its voice is different now. The same precision, but carrying something underneath. The weight of a decision made.\n\nCommission soldiers pour through the outer gate \u2014 four, then six, then eight. The Archivist steps between them and the Reliquary. It does not carry a weapon. It does not need one.\n\nThe combat begins not with a charge but with a decision: the Sanctuary chooses who it protects.","choices":[],"combat":true},
+  "CH4_END":{"title":"The Third Relic Is Ours","narrative":"The Tongue is warm in your hands. The third relic of intention. Ikaen's last words, crystallized into form.\n\nThe Archivist stands at the Reliquary's entrance, watching the Commission retreat through the broken gate. It does not speak. It does not need to. It has given you the Tongue. It has kept its word.\n\nThree relics. The Crown. The Meridian. The Tongue. The journey that began with an impossible message has led here \u2014 to a room at the center of a Sanctuary older than empires, holding a piece of a god that has been waiting three centuries to speak.\n\nThe words of the Tongue settle behind your ribs. Not yet understood. But carried.\n\nThe Scar is waiting. Murak is waiting. The cycle that has turned for eight collapses is waiting for what comes next.","choices":[{"label": "Proceed to Chapter 5 \u2014 The Return", "next": "CH5_OPEN", "note": "continue-to-ch5"}, {"label": "Return to Chapter 3 \u2014 Revisit the Ashlands", "next": "CH3_OPEN", "note": "revisit-ch3"}, {"label": "Return to Menu", "next": "END", "note": "return-menu"}],"combat":false},
+  "CH4_INNER":{"title":"SF-6: The Inner Sanctum","narrative":"The octagonal room at the building's center is lined with stone of a darker shade than anything you have seen so far. Blue-grey. Dense. The kind of stone that feels heavier than it should.\n\nThe walls are bare. In the center of the room, a pedestal of the same dark stone rises to waist height.\n\nOn it rests something the size of a folded hand.\n\nIt is warm. You can feel the warmth from the doorway. It pulses. Not a heartbeat. But close enough that your own chest adjusts to match it before you notice.\n\nThe Tongue of Ikaen. The last remaining direct piece of a god's body in the known world. It has not spoken in three centuries. It pulses. It waits. It knows you are here.\n\nThe dampening stone muffles divine resonance. The Archivist has been standing at this threshold for six days. It has not touched it. It is afraid of what it will hear.","choices":[{"label": "Touch the Tongue \u2014 hear what it has to say", "next": "CH4_ARCHIVIST", "note": "touched-tongue"}, {"label": "Wait \u2014 consult the Archivist first", "next": "CH4_ARCHIVIST", "note": "consulted-archivist"}],"combat":false},
+  "CH4_PATH":{"title":"SF-2: Path of Penance","narrative":"The outer grounds are quiet. Not the silence of emptiness \u2014 the quiet of something paying close attention.\n\nThe grass is cut short. The path to the gate is clear of debris. Two stone benches flank the entrance, worn smooth by centuries of use. On one of them, something has been left: a single sheet of pressed material the color of old bone, covered on both sides with writing in a hand too small and too regular to be human.\n\nThe gate stands open. Beyond it: a courtyard paved with stones that carry names. And beyond the courtyard, a building that has been standing since before anyone you know was born, lit from within by something that is neither fire nor daylight but is warm.\n\nYou are expected. Whatever wrote that sheet knew you were coming. It left a message you cannot read. But you can feel what it says: you are welcome. And you are not the first.\n\nThe Archivist's sheet \u2014 its script is older than the building. Translation: 'You are later than I expected. The Tongue has been waiting. Do not come in pretending to be ready.'","choices":[{"label": "Proceed with reverence \u2014 enter slowly", "next": "CH4_INNER", "note": "reverent"}, {"label": "Push through quickly \u2014 the relic calls", "next": "CH4_INNER", "note": "hurried"}, {"label": "Examine the walls for Commission tracks", "next": "CH4_INNER", "note": "examined"}],"combat":false},
+  "CH5_APPROACH":{"title":"R7: The Approach to the Scar","narrative":"The third day. The glass catches the light from a mile away \u2014 a long horizontal gleam, perfectly straight, as if someone laid a mirror flat in the earth.\n\nThe relics respond. Not with the compass-needle urgency of seeking. With something steadier. The quality of a breath drawn in before speaking.\n\nOn the near rim: creatures. Dozens of them. Sixty figures arranged along the edge with the specific organization of things that have agreed, without language, on where they should be. The eldest is the size of a draft horse, its shape suggesting wolf at several removes of generation and change. When it sees the relics, it lowers its head to the ground. Not bowing. Pressing. The full weight of its head against the ash-grey earth.\n\nOn the far rim: a line of figures. Void Walkers, thirty of them, standing still. Watching. And one figure apart from the line, standing alone at the rim. Not armored. Not positioned for combat. Still in the way that very old things are still when they have finally stopped trying to avoid something.","choices":[{"label": "Descend the northern stairs", "next": "CH5_CONVERGE", "note": "descended"}],"combat":false},
+  "CH5_CLIMAX":{"title":"Murak Speaks","narrative":"The Stalkers retreat. The eldest lifts its head from the ground. The test is over.\n\nYou stand at the convergence point. Three relics. One figure who has been waiting three centuries to hear what Ikaen said at the end.\n\nThe Tongue is warm. Warmer than it has been. The Crown's question resonates \u2014 'Who has the right to\u2014' The Meridian points not toward a direction but toward the moment itself.\n\nMurak speaks. His voice is not what you expected. It is human. It is tired. It is the voice of someone who has been alone for a very long time: 'I have been wrong for three hundred years. I know it now. I have known it, somewhere I would not look, since the second empire.'\n\n'I would like to hear it. What the Tongue says. What Ikaen's last intention was. I have decided that my fear is not more important than the truth.'","choices":[{"label": "Place the Tongue in Murak's hands", "next": "CH5_END", "note": "offered-tongue"}],"combat":false},
+  "CH5_COMBAT":{"title":"The Stalkers Test","narrative":"The creatures do not wait for permission.\n\nThe first wave comes from the eastern side of the canyon \u2014 corrupted Stalkers, their shapes wrong in ways that the eldest at the rim was not wrong. Murak's test. He does not send his Void Walkers. He sends what the Ashlands have given him.\n\nThree waves. The Stalkers do not attack the relics. They attack the carriers. They test whether you will use the relics as weapons or carry them through.\n\nThe eldest at the rim watches. It has not moved. It is waiting for you to show it what you are made of.","choices":[],"combat":true},
+  "CH5_CONVERGE":{"title":"The Glass Floor","narrative":"The stairs go down sixty feet. The walls on either side are slag \u2014 grey-black, glassy, smooth in a way that stone should not be.\n\nThe floor of the Scar is warm. The glass cracks radiate from a single point. From the cracks, a light the color of dawn before the sun arrives \u2014 grey-pink, directional, purposeful.\n\nAt the convergence point, where all cracks meet, a figure stands. Human-sized. Not wearing the grey of his forces. He has been standing here for three days. The stillness of it has changed something in him.\n\nMurak. He does not turn when you reach the floor. He does not need to. He knows you are here. The relics know he is here. The air between you is thick with three centuries of waiting.\n\nHe says: 'Ikaen held the door open so that something could cross. Not survivors. Something else. I have been trying to determine what, for a very long time.'","choices":[{"label": "Approach \u2014 offer the Tongue", "next": "CH5_COMBAT", "note": "approach-murak"}],"combat":false},
+  "CH5_END":{"title":"The Scar Changes","narrative":"The Tongue speaks. Not in words. In warmth. In a resonance that passes through Murak's hands, up his arms, into the place where he has been carrying Ikaen's absence for three centuries.\n\nHe does not speak. He does not move. He receives the message the way a held breath receives release.\n\nThen the glass cracks. Not violently \u2014 the cracking of something that has been waiting to do what it was always meant to do. The warmth rises from below. A single root tip pushes through the glass. Pale. Tender. Alive.\n\nAbove the Scar, the bruise-purple sky opens. A circle of clear sky, the first in three hundred years. It holds for twenty seconds. Then it closes.\n\nThe cycle that has turned for eight collapses has been interrupted. Not broken. Changed. The root grows. The Scar warms. The world does not end the way it was supposed to.","choices":[{"label": "Wait at the convergence \u2014 see what grows", "next": "CH6_OPEN", "note": "waited"}, {"label": "Follow Murak \u2014 he is walking north", "next": "CH6_OPEN", "note": "followed-murak"}],"combat":false},
+  "CH5_OPEN":{"title":"R5: The Road South","narrative":"The Sanctuary gate at dawn. The Remnant moves without ceremony. Nineteen of twenty-nine walk toward the Scar.\n\nThe gate closes behind you. The Archivist stands at the threshold. It does not speak. It watches. As the last person passes, it says: 'Come back and tell me.' Not a command. A request from something that cannot leave.\n\nThe road south curves through hills that grow greyer with every mile. The relics respond to the distance \u2014 not with urgency, but with recognition. They know where they are going.\n\nOn the third morning, you find the note. Folded once. Paper so old it feels like skin. Twelve words in a hand so regular it could be printed: 'I will be at the Scar. I would like to hear it.'\n\nNo signature. No threat. The most unsettling message you have received since the impossible one. Yasha reads it twice. Folds it. Says: 'Well.' Picks up his pack. Keeps walking.","choices":[{"label": "Follow the road toward the Scar", "next": "CH5_TRANQUIL", "note": "toward-scar"}],"combat":false},
+  "CH5_TRANQUIL":{"title":"R6: The Last Camp","narrative":"The second night. The last night before the Ashlands, before the Scar, before everything.\n\nThe camp is quiet. The Remnant members sit apart or in small clusters, each carrying their own version of what is about to happen. The fire burns low. The sky above is the colour of old bruises, darker here than at the Sanctuary, not yet as dark as the Ashlands.\n\nSienne sits at the fire's edge. She has been working without stopping. Her notes are spread around her. She looks up when you approach. Her eyes have the brightness of someone who has found what she was looking for: 'The relics remember each other. Not passively. They are actively reconstructing \u2014 rebuilding something that was lost when they were separated.'\n\nYasha finds you at the fire. He stands for a long moment. Then, without preamble: 'In the seventh collapse, I destroyed a relic. Eight hundred people built their culture around it. I told them it was taken. I relocated them. I lied. The analysis was correct. I still lied.'\n\nHe is not looking for forgiveness. He is telling you because you deserve to know who you are walking with.","choices":[{"label": "Walk with them dawn arrives", "next": "CH5_APPROACH", "note": "walked-at-dawn"}],"combat":false},
+  "CH6_ARCHIVIST":{"title":"F4: The Archivist Arrives","narrative":"Footsteps on the northern stairs. Too large for human. Too regular for the Ashland creatures.\n\nThe Archivist steps onto the glass floor. It has never been here before. It treats every step as a decision.\n\nIt stops at the edge of the camp's light. It looks at the convergence point. At Murak. Its attention moves between them once, twice. Then it speaks: 'I said I could not come. I was wrong.'\n\nIt broke three hundred years. Not gradually. It left the Sanctuary at dusk, after you departed, after it stood at its gate and said 'come back and tell me' and realized, in the silence that followed, that it had just asked someone else to do the one thing it had refused to do for three centuries.\n\nIt sits at the camp's edge. It looks at Murak's shape in the darkness. It does not speak toward him. It does not look away.\n\n'I would like to witness the end.' The cycle has turned for eight collapses. The Archivist has watched seven of them from a distance. It will watch the eighth from here.","choices":[{"label": "Continue toward the convergence point", "next": "CH6_MURAK", "note": "continued-to-murak"}],"combat":false},
+  "CH6_CHOICE":{"title":"F7: The Fight \u2014 The Stalkers' Wrath","narrative":"Your choice is made. The Scar responds.\n\nThe creatures do not wait for permission. The first wave comes from the eastern side of the canyon \u2014 corrupted Stalkers, their shapes wrong in ways that the eldest at the rim is not wrong. Murak's test.\n\nThree waves. The Stalkers do not attack the relics. They attack the carriers. They test whether you will use the relics as weapons or carry them through.\n\nThe eldest at the rim watches. It has not moved. It is waiting for you to show it what you are made of.\n\nThe hardest combat of the campaign. Four rounds. The creatures are stronger than anything you have faced. They know what you did in Layer Four. They have adapted. Stay alive. Protect the relics. Let the Scar see what you are.","choices":[],"combat":true},
+  "CH6_END_A":{"title":"Ending A: New Dawn","narrative":"The relics unite at the convergence point. Crown first \u2014 authority declared. Meridian second \u2014 the threshold held open. Tongue last \u2014 the words spoken into the glass.\n\nThe glass cracks. Not violently \u2014 the cracking of something that has been waiting to do what it was always meant to do. The warmth rises from below. A root tip pushes through. Pale. Tender. Alive.\n\nAbove the Scar, the bruise-purple sky opens. A circle of clear, the first clear sky above the Scar in three hundred years. It holds for twenty seconds. Then it closes.\n\nThe cycle that has turned for eight collapses has been interrupted. Not broken. Changed. The root grows. The Scar warms. The world does not end the way it was supposed to.\n\n'I held the door open for everything that wanted to cross. Including you. I have been waiting for you to want to.' \u2014 Ikaen\n\nMurak sits at the convergence point, his hand flat on the glass floor. He says: 'I don't know what I am if I stop.'\n\nHe does not stop. He sits. He stays. The Scar accepts him.","choices":[{"label": "View Credits", "next": "CREDITS", "note": "credits-end-a"}],"combat":false},
+  "CH6_END_B":{"title":"Ending B: Managed Ruin","narrative":"You lower your weapons. You step back. The fight does not happen.\n\nMurak looks at you for a long moment. Then at the convergence point behind him. Then at the Archivist, which came here and has not left.\n\nHe says: 'You came.'\n\nThe Archivist says: 'Yes.'\n\nMurak walks to the convergence point. He stands where Ikaen died, with the question finally asked. The crack-light around his feet brightens briefly, responds to him, and then returns to its constant warmth.\n\nHe climbs the sixty feet of slag wall. At the rim he pauses. A silhouette against the bruise-purple sky. Then he is gone.\n\nThe relics are warm in your hands. The unification does not happen here \u2014 not today. The cycle continues. But you have walked into the Scar and out again, carrying the last pieces of a god's intention, knowing that the right moment has not arrived and trusting that it will.","choices":[{"label": "View Credits", "next": "CREDITS", "note": "credits-end-b"}],"combat":false},
+  "CH6_END_C":{"title":"Ending C: The Great Silence","narrative":"You refuse. Both paths. All of them.\n\nThe Scar is still. Murak is still. The relics are warm in your hands and you do not use them. You do not fight. You do not speak. You walk away from the convergence point, across the glass floor, past the Remnant, up the northern stairs.\n\nThe Scar does not change. The relics \u2014 the Crown, the Meridian, the Tongue \u2014 remain at the convergence point, resting on the glass where they were placed. Ikaen's final intention, not fulfilled. Not denied. Simply present, waiting for someone else, another time, another age.\n\nAbove the Scar, the sky does not change. The bruise-purple holds. The crack remains. The cycle continues. But somewhere below, in the dark beneath the glass, the root that has been waiting does not stop waiting.\n\nThe relics choose. You were the one who answered. But answering does not mean completing. Some doors are held open by the choice not to close them.","choices":[{"label": "View Credits", "next": "CREDITS", "note": "credits-end-c"}],"combat":false},
+  "CH6_MURAK":{"title":"F6: The Argument Ground","narrative":"Murak does not begin with a threat. He begins with a question:\n\n'Do you know what I have been standing here for?'\n\nHe answers himself. 'Three days. Ninety-three years. Three hundred and twelve years, depending on how you count.'\n\n'I have been standing here, speaking into this floor, receiving no answer except my own echo. I have been correct about the cycle. About the diagnosis. About the mechanism. Every analysis I have run in three centuries is correct.'\n\n'And you have walked into this canyon carrying the thing that would tell me what I have been afraid to know. Which means I was correct about everything except the part that mattered.'\n\nHe is asking whether, given all of it, you believe his diagnosis. That the cycle is real. That it has always required addressing. He knows you disagree about the cure. He wants to know if you believe the disease is as serious as he has always said.","choices":[{"label": "A: Unite the relics \u2014 break the cycle", "next": "CH6_CHOICE", "note": "break-cycle"}, {"label": "B: Accept Murak's vision \u2014 managed collapse", "next": "CH6_CHOICE", "note": "managed-collapse"}, {"label": "C: Refuse both \u2014 walk away", "next": "CH6_CHOICE", "note": "walk-away"}],"combat":false},
+  "CH6_OPEN":{"title":"F1: The Glass Floor Camp","narrative":"The glass is warmer than you expected. Not uncomfortable. The temperature of a floor that has been in the sun all day, except there is no sun here and the warmth is coming from below.\n\nYou set camp eighty feet west of where the cracks converge \u2014 the specific point at the canyon's center where every line originates. The relics orient themselves. Not turning. Simply present with the convergence point in the way that compasses are present with north.\n\nDawn arrives. Not brightly. Not dramatically. The sky above the canyon shifts from bruise-purple to the specific grey-white that is the Ashlands' version of morning. The crack-light on the glass floor becomes something different in the dawn \u2014 not less visible but more deliberate.\n\nThirty feet ahead, at the convergence point where every crack originates and every colour deepens, Murak has turned to face you. The distance at the rim made him a silhouette. Here, on the floor, in the light that makes the glass show its true colours, he is a person. An ancient, tired, extraordinarily present person, standing at the convergence point with both hands at his sides.","choices":[{"label": "Cross the fifty feet to the convergence", "next": "CH6_MURAK", "note": "crossed"}],"combat":false},
+  "CREDITS":{"title":"Kakuriyo: The Remnant's Trial","narrative":"\"KAKURIYO: THE REMNANT'S TRIAL\"\n\n~ Credits ~\n\nCast of Characters\nRen Takamori \u2014 The Courier\nSienne \u2014 The Scholar\nYasha \u2014 The Leader\nKuro \u2014 The Blade\nCael \u2014 The Historian\nElder Maru \u2014 The Keeper\nDeshi \u2014 The Watcher\nMurak \u2014 The Hollowed\nThe Archivist \u2014 The Witness\n\nThe Remnant\n\u2014 Those who believed the cycle could be broken \u2014\n\nFallen Gods\nIkaen \u2014 God of Thresholds\nTeshen \u2014 God of Legitimate Authority\nRethani \u2014 God of Passage\nIohren \u2014 God of the Sky\n\nCredits\nBased on the Kakuriyo campaign by Francis Payne\n\nThe relics choose. You were the one who answered.","choices":[{"label": "Play Again \u2014 Return to Beginning", "next": "S1", "note": "play-again"}],"combat":false},
+  "S1":{"title":"The Impossible Message","narrative":"The paper is in your hand before you understand how it got there.\n\nYou were alone. The room \u2014 the chest, the locked cabinet \u2014 has been yours and no one else's. You know this the way you know your own handwriting.\n\nThe paper is folded with precision. It is dry. It smells of ash, and underneath the ash, iron.\n\n\"You are needed. The Remnant. The Ash Gate. Come before the drum strikes third-hour.\"\n\nNo signature. No date. You have never heard the name Remnant.\n\nYour hand is still holding the paper. The smell is already fading.","choices":[{"label": "Go to the Ash Gate", "next": "S2A", "note": "ash-gate"}, {"label": "Seek the Scholar's Quarter", "next": "S2B", "note": "scholar-quarter"}, {"label": "Follow the crowd \u2014 see where it leads", "next": "S2B", "note": "follow-crowd"}],"combat":false},
+  "S2A":{"title":"The Ash Gate","narrative":"The gate is older than anything you have ever touched.\n\nIron bands run horizontal across wood that has gone the color of charcoal. Someone painted seven concentric circles on it in actual charcoal.\n\nThere are no guards. A chain loops through the iron handle. A small plant has established itself in the chain's lowest link.\n\nYour fingers find the stone \u2014 the false face, thirty feet west of the gate, almost invisible.\n\nYou press the upper-right corner. It swings inward.\n\nThe passage behind it is dark and smells of old cookfire smoke. You emerge into a city that does not know you are here.\n\nKazumori spreads before you \u2014 the Upper City in pale stone, the Lower City cascading in tile and timber.\n\nThe sky to the east is cracked open in a seam of black that the birds navigate around.","choices":[{"label": "Head toward the market", "next": "S3", "note": ""}, {"label": "Search for the Remnant's mark", "next": "S3", "note": ""}],"combat":false},
+  "S2B":{"title":"The Scholar's Quarter","narrative":"The streets of the Lower City do not run straight. They follow the logic of the slope.\n\nA woman at a corner stall sells paper that has been used on one side. Her hand moves to a specific stack: on the top sheet, the same broken circle from your message.\n\nThe scholar's door is unmarked. You knock. A voice tells you to enter.\n\nThe room is small and warm, lit by a single oil lamp. Shelves of books line the walls. The woman behind the table has ink-stained hands.\n\n\"You found the message.\" It is not a question.","choices":[{"label": "Tell me what this means", "next": "S3", "note": ""}, {"label": "Who are you?", "next": "S3", "note": ""}],"combat":false},
+  "S3":{"title":"The Market of Shards","narrative":"The market is crowded enough that you do not see them until they are already close.\n\nThree figures in grey-black step out of the flow of bodies. They do not look at anything. They move with the economy of things that have calculated the path.\n\nOne of them carries something wrapped in dark cloth \u2014 wrapped the way you would wrap something that does not like to be touched.\n\nThey are going to pass you. Or you are going to stop them.","choices":[],"combat":true},
+  "S4A":{"title":"Sienne Finds You","narrative":"The market has not stopped moving. It flowed around the fight like water around a stone.\n\nSomeone stands at the edge of the stall you are leaning against. Small, compact, ink-stained hands.\n\n\"You made quite a scene. That was not the subtle approach.\"\n\n\"I have been watching you for four weeks. You are not what I expected, and anyway \u2014 here we are.\"\n\nShe says anyway as if it changes something between you. It does.\n\n\"You came through the Ash Gate. Good. I'm Sienne. The Remnant. I have someone you need to meet.\"","choices":[{"label": "Follow Sienne into the Lower City", "next": "S5", "note": ""}, {"label": "How did you find me?", "next": "S5", "note": ""}],"combat":false},
+  "S4B":{"title":"The Interrogation Room","narrative":"You wake to a ceiling that does not belong to any building you entered willingly.\n\nNo windows. A single lamp. Stone walls, undressed. You are underground.\n\nA woman sits across from you. Ink-stained hands rest on the table.\n\n\"You fought three relic hunters. You lost. The garrison found you before they could finish. I paid for your release.\"\n\n\"My name is Sienne. You are going to hear what I have to say.\"\n\nShe waits. Not for permission. For acknowledgment.","choices":[{"label": "Listen to Sienne", "next": "S5", "note": ""}, {"label": "Ask about the relics", "next": "S5", "note": ""}],"combat":false},
+  "S5":{"title":"Yasha and The Remnant","narrative":"Sienne leads you deep into the Lower City, past the last stalls of the Lacquered Lamp.\n\nThe room beyond is windowless. A man sits at the table. Grey at the temples. His right hand is gloved.\n\nHe looks at you. He takes his time.\n\n\"You received a message. You came. Most people do not come.\"\n\n\"My name is Yasha. I have been leading the Remnant for thirty-one years.\"\n\n\"Seven relic carriers have walked into this room. Five are dead. One left. One is sitting where you are now.\"\n\n\"The relics are waking up. I am going to tell you what we know.\"","choices":[{"label": "Stay with the Remnant", "next": "END", "note": "joined-remnant"}, {"label": "Ask about the relics", "next": "END", "note": "asked-about-relics"}, {"label": "Ask about the message", "next": "END", "note": "asked-about-message"}],"combat":false},
+};
+
+// ===== METADATA =====
+const AUTO_ADVANCE = {"CH3_MEMORY":"CH3_COMBAT"};
+const COMBAT_ROUTING = {
+  "S3":{"win":"S4A","lose":"S4B"},
+  "CH2_COMBAT":{"win":"CH2_CROWN","lose":"CH2_CROWN"},
+  "CH3_COMBAT":{"win":"CH3_SCAR","lose":"CH3_SCAR"},
+  "CH4_COMBAT":{"win":"CH4_END","lose":"CH4_END"},
+  "CH5_COMBAT":{"win":"CH5_CLIMAX","lose":"CH5_CLIMAX"},
+  "CH6_CHOICE":{"win":"CH6_END_A","lose":"CH6_END_A"}
+};
+
+// ===== GAME STATE =====
+let state = {
+  hp:5, maxHp:5, inventory:[], choices:{}, combatResult:"",
+  currentScene:"", sceneHistory:[], chapterCompleted:{},
+  totalCombats:0, combatsWon:0, scenesVisited:0
+};
+
+function resetState(){
+  state={hp:5,maxHp:5,inventory:[],choices:{},combatResult:"",
+    currentScene:"",sceneHistory:[],chapterCompleted:{},
+    totalCombats:0,combatsWon:0,scenesVisited:0};
+}
+
+// ===== PHASER GAME =====
+const W=900,H=600;
+const config={
+  type:Phaser.CANVAS,parent:'phaser-root',
+  width:W,height:H,
+  backgroundColor:'#0a0a14',
+  scene:{create:create,update:update},
+  input:{keyboard:{capture:['SPACE','ENTER']}}
+};
+const game=new Phaser.Game(config);
+
+// ===== SCENE REFERENCES =====
+let currentSceneId="MENU";
+let typingActive=false,typingText="",typingIndex=0,typingSpeed=0;
+let choicesVisible=false,choiceButtons=[];
+let combatActive=false,combatData=null;
+let transitionAlpha=0;
+
+// ===== UI HELPERS =====
+function hexCol(c){return Phaser.Display.Color.HexStringToColor(c).color;}
+
+function createText(x,y,str,size,color,align){
+  return this.add.text(x,y,str,{
+    fontFamily:'Courier New',fontSize:size+'px',color:color,
+    align:align||'left',wordWrap:{width:600}
+  }).setOrigin(align==='center'?0.5:0,0);
+}
+
+// ===== TITLE SCREEN =====
+function showTitleScreen(scene){
+  scene.cameras.main.fadeIn(800,10,10,20);
+  scene.add.rectangle(W/2,H/2,W,H,hexCol('#0a0a14')).setDepth(0);
+  
+  // Decorative border
+  let g=scene.add.graphics().setDepth(1);
+  g.lineStyle(1,hexCol('#2a1a10'),0.35);
+  g.strokeRect(25,25,W-50,H-50);
+  
+  // Title
+  scene.add.text(W/2,120,'KAKURIYO',{
+    fontFamily:'Courier New',fontSize:'34px',
+    color:'#7a6a4a',letterSpacing:8
+  }).setOrigin(0.5).setDepth(2);
+  
+  scene.add.text(W/2,165,'— The Remnant\'s Trial —',{
+    fontFamily:'Courier New',fontSize:'14px',
+    color:'#5a4a3a'
+  }).setOrigin(0.5).setDepth(2);
+  
+  // Body text
+  let body='A message appears where it could not be.\nA name you have never heard.\nA gate in a city you do not know.\n\nThe relics choose. You are the one who answered.';
+  scene.add.text(W/2,240,body,{
+    fontFamily:'Courier New',fontSize:'12px',
+    color:'#8a7a5a',align:'center',
+    lineSpacing:6
+  }).setOrigin(0.5).setDepth(2);
+  
+  // Chapter Select buttons
+  let chapters=[
+    {label:'Chapter 1 — The Impossible Message',sceneId:'S1'},
+    {label:'Chapter 2 — Layer Four',sceneId:'CH2_OPEN'},
+    {label:'Chapter 3 — The Ashlands',sceneId:'CH3_OPEN'},
+    {label:'Chapter 4 — The Sanctuary',sceneId:'CH4_APPROACH'},
+    {label:'Chapter 5 — The Return',sceneId:'CH5_OPEN'},
+    {label:'Chapter 6 — The Final Night',sceneId:'CH6_OPEN'},
+  ];
+  
+  let startY=340;
+  chapters.forEach((ch,i)=>{
+    let btn=scene.add.text(W/2,startY+i*34,'[  '+ch.label+'  ]',{
+      fontFamily:'Courier New',fontSize:'11px',
+      color:'#3a2a1a'
+    }).setOrigin(0.5).setDepth(3).setInteractive({useHandCursor:true});
+    
+    btn.on('pointerover',()=>btn.setColor('#7a6a4a'));
+    btn.on('pointerout',()=>btn.setColor('#3a2a1a'));
+    btn.on('pointerdown',()=>{
+      fadeToScene(scene,ch.sceneId);
+    });
+    choiceButtons.push(btn);
+  });
+  
+  // Controls hint
+  scene.add.text(W/2,560,'Your choices shape the story. Combat is decided by the dice.',{
+    fontFamily:'Courier New',fontSize:'9px',
+    color:'#1a1510'
+  }).setOrigin(0.5).setDepth(2);
+  
+  // Transition overlay
+  scene.transitionOverlay=scene.add.rectangle(W/2,H/2,W,H,0x000000,1).setDepth(100).setAlpha(0);
+}
+
+// ===== NARRATIVE SCENE =====
+function showNarrativeScene(scene,sceneId){
+  scene.cameras.main.fadeIn(600,10,10,20);
+  let data=SCENE_DATA[sceneId];
+  if(!data){
+    showEndScreen(scene,sceneId);
+    return;
+  }
+  
+  currentSceneId=sceneId;
+  state.currentScene=sceneId;
+  state.sceneHistory.push(sceneId);
+  state.scenesVisited++;
+  
+  // Clear previous UI
+  scene.children.removeAll(true);
+  choiceButtons=[];
+  typingActive=false;
+  choicesVisible=false;
+  
+  // Background
+  scene.add.rectangle(W/2,H/2,W,H,hexCol('#0a0a14')).setDepth(0);
+  
+  // Decorative border
+  let g=scene.add.graphics().setDepth(1);
+  g.lineStyle(1,hexCol('#2a1a10'),0.3);
+  g.strokeRect(15,42,W-30,H-84);
+  
+  // Scene title
+  scene.add.text(W/2,16,data.title.toUpperCase(),{
+    fontFamily:'Courier New',fontSize:'9px',
+    color:'#5a4a3a'
+  }).setOrigin(0.5,0).setDepth(2);
+  
+  // Status bar (HP)
+  let hpStr='HP: ';
+  for(let i=0;i<state.maxHp;i++) hpStr+=i<state.hp?'◆':'◇';
+  scene.add.text(20,585,hpStr,{
+    fontFamily:'Courier New',fontSize:'9px',color:'#3a2a1a'
+  }).setDepth(2);
+  
+  // Inventory
+  if(state.inventory.length>0){
+    scene.add.text(W-20,585,'[ '+state.inventory.join(' | ')+' ]',{
+      fontFamily:'Courier New',fontSize:'8px',color:'#3a2a1a'
+    }).setOrigin(1,0).setDepth(2);
+  }
+  
+  // Narrative text
+  let narr=Array.isArray(data.narrative)?data.narrative.join('\n'):data.narrative;
+  let narrText=scene.add.text(100,55,'',{
+    fontFamily:'Courier New',fontSize:'12px',
+    color:'#b8a890',lineSpacing:4,
+    wordWrap:{width:700}
+  }).setDepth(2);
+  
+  // Check for combat
+  if(data.combat){
+    startCombat(scene,sceneId);
+    return;
+  }
+  
+  // Type narrative
+  startTyping(narrText,narr,()=>{
+    showChoices(scene,data.choices||[]);
+  });
+  
+  // Auto-advance handler
+  if(AUTO_ADVANCE[sceneId]){
+    scene.time.delayedCall(2000,()=>{
+      fadeToScene(scene,AUTO_ADVANCE[sceneId]);
+    });
+  }
+}
+
+// ===== TYPING ENGINE =====
+function startTyping(textObj,text,callback){
+  typingActive=true;
+  typingText=text;
+  typingIndex=0;
+  typingSpeed=text.length>500?8:12;
+  textObj.setText('');
+  
+  let charsPerTick=1+Math.floor(Math.random()*2);
+  
+  let timer=setInterval(()=>{
+    if(!typingActive||typingIndex>=text.length){
+      if(typingIndex>=text.length&&typingActive){
+        textObj.setText(text);
+        typingActive=false;
+        clearInterval(timer);
+        if(callback)callback();
+      }
+      return;
+    }
+    let end=Math.min(typingIndex+charsPerTick,text.length);
+    textObj.setText(text.substring(0,end));
+    typingIndex=end;
+  },typingSpeed);
+  
+  // Allow click to skip
+  scene.input.once('pointerdown',()=>{
+    if(typingActive){
+      typingActive=false;
+      clearInterval(timer);
+      textObj.setText(text);
+      if(callback)callback();
+    }
+  });
+}
+
+// ===== CHOICES =====
+function showChoices(scene,choices){
+  if(!choices||choices.length===0)return;
+  choicesVisible=true;
+  
+  scene.time.delayedCall(300,()=>{
+    choices.forEach((c,i)=>{
+      let y=380+i*36;
+      // Make sure it fits
+      if(y>560)return;
+      
+      let btn=scene.add.text(W/2,y,'[  '+c.label+'  ]',{
+        fontFamily:'Courier New',fontSize:'11px',
+        color:'#2a1a10'
+      }).setOrigin(0.5).setDepth(3)
+        .setAlpha(0)
+        .setInteractive({useHandCursor:true});
+      
+      btn.on('pointerover',()=>btn.setColor('#7a6a4a'));
+      btn.on('pointerout',()=>btn.setColor('#2a1a10'));
+      btn.on('pointerdown',()=>{
+        choicesVisible=false;
+        choiceButtons=[];
+        onChoiceSelected(scene,c);
+      });
+      
+      // Fade in staggered
+      scene.tweens.add({
+        targets:btn,alpha:1,
+        duration:300,delay:i*120
+      });
+      
+      choiceButtons.push(btn);
+    });
+  });
+}
+
+function onChoiceSelected(scene,choice){
+  state.choices[currentSceneId]=choice.label;
+  state.sceneHistory.push('->'+choice.label);
+  
+  // Record inventory notes
+  if(choice.note==='took-crown')addInventory('Crown');
+  if(choice.note==='took-record')addInventory('Record');
+  
+  let next=choice.next;
+  if(!next||next==='END'){showEndScreen(scene,'END');return;}
+  fadeToScene(scene,next);
+}
+
+function addInventory(item){
+  if(!state.inventory.includes(item))state.inventory.push(item);
+}
+
+// ===== COMBAT =====
+function startCombat(scene,sceneId){
+  combatActive=true;
+  state.totalCombats++;
+  
+  let playerWins=0,enemyWins=0,round=0;
+  const MAX_ROUNDS=3;
+  
+  // Combat UI
+  scene.add.rectangle(W/2,H/2,W,H,hexCol('#0a0a14')).setDepth(4).setAlpha(0.92);
+  
+  let dieText=scene.add.text(W/2,200,'20',{
+    fontFamily:'Courier New',fontSize:'72px',
+    color:'#b8a890'
+  }).setOrigin(0.5).setDepth(5);
+  
+  let roundText=scene.add.text(W/2,290,SCENE_DATA[sceneId]?.combatFlavor||'The enemy stands before you.',{
+    fontFamily:'Courier New',fontSize:'13px',
+    color:'#8a7a5a',align:'center',
+    wordWrap:{width:500}
+  }).setOrigin(0.5).setDepth(5);
+  
+  let scoreText=scene.add.text(W/2,350,'',{
+    fontFamily:'Courier New',fontSize:'11px',
+    color:'#5a4a3a'
+  }).setOrigin(0.5).setDepth(5);
+  
+  // Roll button
+  let rollBtn=scene.add.text(W/2,430,'[  ROLL  ]',{
+    fontFamily:'Courier New',fontSize:'13px',
+    color:'#5a4a3a'
+  }).setOrigin(0.5).setDepth(6).setInteractive({useHandCursor:true});
+  
+  rollBtn.on('pointerover',()=>rollBtn.setColor('#7a6a4a'));
+  rollBtn.on('pointerout',()=>rollBtn.setColor('#5a4a3a'));
+  
+  function roll(){
+    rollBtn.removeInteractive();
+    let pRoll=1+Math.floor(Math.random()*20);
+    let eRoll=1+Math.floor(Math.random()*20);
+    round++;
+    
+    // Animate die
+    let ticks=0;
+    let dieInterval=setInterval(()=>{
+      dieText.setText(String(1+Math.floor(Math.random()*20)));
+      ticks++;
+      if(ticks>=12){clearInterval(dieInterval);resolveRound();}
+    },50);
+    
+    function resolveRound(){
+      dieText.setText(String(pRoll));
+      let result;
+      if(pRoll>eRoll){
+        playerWins++;
+        result=pRoll-eRoll>=8?'critical_hit':'hit';
+        roundText.setText(result==='critical_hit'?'CRITICAL HIT. Your strike lands with devastating force.' : 'HIT. Your blade finds its mark.');
+      }else if(pRoll<eRoll){
+        enemyWins++;
+        result=eRoll-pRoll>=8?'critical_miss':'miss';
+        state.hp=Math.max(1,state.hp-1);
+        roundText.setText(result==='critical_miss'?'CRITICAL BLOW. Their weapon connects. You stagger.' : 'MISS. Their blade deflects yours.');
+      }else{
+        result='tie';
+        roundText.setText('CLASH. Steel meets steel. Neither yields.');
+      }
+      
+      let color=playerWins>enemyWins?'#5a6a3a':'#6a3a3a';
+      scoreText.setText(scoreText.text+'\nRound '+round+': You ['+pRoll+'] vs Enemy ['+eRoll+'] — '+result);
+      scoreText.setColor(color);
+      
+      if(round>=MAX_ROUNDS){
+        let winResult=playerWins>=2?'win':'lose';
+        state.combatResult=winResult;
+        if(winResult==='win')state.combatsWon++;
+        combatActive=false;
+        
+        scene.time.delayedCall(1500,()=>{
+          let route=COMBAT_ROUTING[sceneId]||{};
+          let next=route[winResult]||'S1';
+          fadeToScene(scene,next);
+        });
+      }else{
+        scene.time.delayedCall(1000,()=>{
+          rollBtn.setInteractive({useHandCursor:true});
+          rollBtn.setColor('#5a4a3a');
+        });
+      }
+    }
+  }
+  
+  rollBtn.on('pointerdown',roll);
+}
+
+// ===== END SCREEN =====
+function showEndScreen(scene,sceneId){
+  scene.children.removeAll(true);
+  choiceButtons=[];
+  
+  scene.add.rectangle(W/2,H/2,W,H,hexCol('#0a0a14')).setDepth(0);
+  let g=scene.add.graphics().setDepth(1);
+  g.lineStyle(1,hexCol('#2a1a10'),0.35);
+  g.strokeRect(40,40,W-80,H-80);
+  
+  // Determine which ending
+  let isEndingA=sceneId==='CH6_END_A';
+  let isEndingC=sceneId==='CH6_END_C';
+  let isCredits=sceneId==='CREDITS';
+  let isCh1End=sceneId==='END';
+  
+  if(isCredits){
+    showCredits(scene);
+    return;
+  }
+  
+  if(isEndingA){
+    scene.add.text(W/2,100,'Ending A: New Dawn',{
+      fontFamily:'Courier New',fontSize:'22px',
+      color:'#7a6a4a'
+    }).setOrigin(0.5).setDepth(2);
+    
+    scene.add.text(W/2,150,'The relics unite at the convergence point.\nThe first root pushes through the glass.\nThe cycle that has turned for eight collapses\nhas been interrupted.\n\nNot broken.\nChanged.',{
+      fontFamily:'Courier New',fontSize:'12px',
+      color:'#b8a890',align:'center',lineSpacing:4
+    }).setOrigin(0.5).setDepth(2);
+  }else if(isEndingC){
+    scene.add.text(W/2,100,'Ending C: The Great Silence',{
+      fontFamily:'Courier New',fontSize:'22px',
+      color:'#7a6a4a'
+    }).setOrigin(0.5).setDepth(2);
+    
+    scene.add.text(W/2,150,'You refuse. Both paths.\nThe Scar does not change.\nThe relics rest at the convergence point,\nwaiting for someone else.\n\nSome doors are held open\nby the choice not to close them.',{
+      fontFamily:'Courier New',fontSize:'12px',
+      color:'#b8a890',align:'center',lineSpacing:4
+    }).setOrigin(0.5).setDepth(2);
+  }else{
+    // Chapter 1 end or chapter end
+    scene.add.text(W/2,100,'— Chapter Complete —',{
+      fontFamily:'Courier New',fontSize:'18px',
+      color:'#7a6a4a'
+    }).setOrigin(0.5).setDepth(2);
+  }
+  
+  // Playthrough summary
+  let summaryLines=[];
+  summaryLines.push('Scenes visited: '+state.scenesVisited);
+  summaryLines.push('Combats fought: '+state.totalCombats);
+  summaryLines.push('Combats won: '+state.combatsWon);
+  if(state.combatResult==='win')summaryLines.push('Last combat: VICTORY');
+  else if(state.combatResult)summaryLines.push('Last combat: DEFEAT');
+  if(state.inventory.length>0)summaryLines.push('Relics: ['+state.inventory.join(', ')+']');
+  
+  scene.add.text(W/2,300,summaryLines.join('\n'),{
+    fontFamily:'Courier New',fontSize:'11px',
+    color:'#5a4a3a',align:'center',lineSpacing:5
+  }).setOrigin(0.5).setDepth(2);
+  
+  // View Credits button
+  let creditBtn=scene.add.text(W/2,430,'[  VIEW CREDITS  ]',{
+    fontFamily:'Courier New',fontSize:'13px',
+    color:'#3a2a1a'
+  }).setOrigin(0.5).setDepth(3).setInteractive({useHandCursor:true});
+  creditBtn.on('pointerover',()=>creditBtn.setColor('#7a6a4a'));
+  creditBtn.on('pointerout',()=>creditBtn.setColor('#3a2a1a'));
+  creditBtn.on('pointerdown',()=>showCredits(scene));
+}
+
+function showCredits(scene){
+  scene.children.removeAll(true);
+  scene.add.rectangle(W/2,H/2,W,H,hexCol('#0a0a14')).setDepth(0);
+  
+  let credits=[
+    'KAKURIYO: THE REMNANT\'S TRIAL',
+    '',
+    '~ Credits ~',
+    '',
+    'Cast of Characters',
+    'Ren Takamori — The Courier',
+    'Sienne — The Scholar',
+    'Yasha — The Leader',
+    'Kuro — The Blade',
+    'Cael — The Historian',
+    'Elder Maru — The Keeper',
+    'Deshi — The Watcher',
+    'Murak — The Hollowed',
+    'The Archivist — The Witness',
+    '',
+    'The Remnant',
+    '— Those who believed the cycle could be broken —',
+    '',
+    'Fallen Gods',
+    'Ikaen — God of Thresholds',
+    'Teshen — God of Legitimate Authority',
+    'Rethani — God of Passage',
+    'Iohren — God of the Sky',
+    '',
+    'Based on the Kakuriyo campaign by Francis Payne',
+    '',
+    'The relics choose. You were the one who answered.'
+  ];
+  
+  let text=scene.add.text(W/2,50,credits.join('\n'),{
+    fontFamily:'Courier New',fontSize:'11px',
+    color:'#7a6a4a',align:'center',lineSpacing:3
+  }).setOrigin(0.5,0).setDepth(2);
+  
+  // Play Again button
+  let paBtn=scene.add.text(W/2,520,'[  PLAY AGAIN  ]',{
+    fontFamily:'Courier New',fontSize:'13px',
+    color:'#3a2a1a'
+  }).setOrigin(0.5).setDepth(3).setInteractive({useHandCursor:true});
+  paBtn.on('pointerover',()=>paBtn.setColor('#7a6a4a'));
+  paBtn.on('pointerout',()=>paBtn.setColor('#3a2a1a'));
+  paBtn.on('pointerdown',()=>{
+    resetState();
+    scene.cameras.main.fadeOut(300,0,0,0);
+    scene.time.delayedCall(400,()=>showTitleScreen(scene));
+  });
+}
+
+// ===== TRANSITION =====
+function fadeToScene(scene,nextId){
+  scene.cameras.main.fadeOut(300,0,0,0);
+  scene.time.delayedCall(400,()=>{
+    showNarrativeScene(scene,nextId);
+  });
+}
+
+// ===== UPDATE LOOP =====
+function update(){}
+
+// ===== CREATE =====
+function create(){
+  showTitleScreen(this);
+}
+</script>
+</body>
+</html>
